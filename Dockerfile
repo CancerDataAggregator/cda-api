@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG ALPINE_VERSION="3.24.1"
+ARG ALPINE_VERSION="3.24.4"
 
 # Setup builder image to build and install python packages
 FROM alpine:${ALPINE_VERSION} AS builder
@@ -35,7 +35,39 @@ ENV POETRY_VIRTUALENVS_IN_PROJECT=1 \
     POETRY_NO_INTERACTION=1 \
     POETRY_VERSION="2.4.1"
 RUN poetry python install 3.14 && poetry env use 3.14 && poetry lock
-RUN poetry install --no-cache --no-interaction --no-ansi --no-root
+RUN poetry install --no-cache --no-interaction --no-ansi --no-root --only main
+
+
+RUN /app/.venv/bin/python -m pip uninstall -y pip setuptools
+
+
+
+FROM alpine:${ALPINE_VERSION} AS runtime
+
+RUN apk update && apk upgrade --no-cache
+
+RUN apk update && apk upgrade --no-cache && \
+    apk add --no-cache python3
+
+ARG UID=10001
+RUN adduser \
+    --disabled-password \
+    --gecos "" \
+    --home "/nonexistent" \
+    --shell "/sbin/nologin" \
+    --no-create-home \
+    --uid "${UID}" \
+    appuser
+
+WORKDIR /app
+
+
+# Copy ONLY the built virtualenv and application code from the builder stage
+COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
+COPY --from=builder --chown=appuser:appuser /app /app
+
+# Put the venv on PATH so python/uvicorn/gunicorn run directly
+ENV PATH="/app/.venv/bin:$PATH"
 
 # Prevents Python from writing pyc files.
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -56,4 +88,4 @@ EXPOSE 5432
 
 # Run the application within the poetry virtual environment
 # CMD ["poetry", "run", "fastapi", "run", "cda_api/main.py", "--port", "8000"]
-CMD ["poetry", "run", "start_api" ]
+CMD ["uvicorn", "cda_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
