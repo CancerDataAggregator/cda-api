@@ -183,7 +183,8 @@ class SummaryQuery:
         if summarizable_column_info.column_type == 'categorical':
             if table_info in self.db_info.local_table_infos or table_info == self.db_info.get_table_info('project'):
                 self.log.debug(f"Constructing basic categorical summary for {summarizable_column_info}")
-                column_summary = basic_categorical_summary(self.db, db_column)
+                todo = 'Need to add endpoint column to count'
+                column_summary = basic_categorical_summary(self.db, db_column, todo)
             else:
                 self.log.debug(f"Constructing null-aware categorical summary for {summarizable_column_info}")
                 column_summary = null_aware_categorical_summary(self.db, db_column, connecting_column, summarizable_column_info, self.filtered_preselect_cte_query_map[filtered_table_info])

@@ -297,8 +297,8 @@ def numeric_summary(db, column):
 
 
 # Gets the categorical(grouped) json counts of a row
-def basic_categorical_summary(db, column):
-    column_preselect = db.query(column, func.count().label("count_result")).group_by(column).subquery("subquery")
+def basic_categorical_summary(db, column, endpoint_id_column_info=None):
+    column_preselect = db.query(column, func.count().label("count_result"), func.count(distinct(column)).label("distinct_counts")).group_by(column).subquery("subquery")
     # Get the row_to_json of the subquery
     column_json = db.query(func.row_to_json(column_preselect.table_valued())
                            .label(f"{column.name}_categories")).cte(f"json_{column.name}")
@@ -306,10 +306,9 @@ def basic_categorical_summary(db, column):
     categorical_array_agg = db.query(func.array_agg(get_cte_column(column_json, f"{column.name}_categories"))).scalar_subquery()
     return categorical_array_agg
 
-def null_aware_categorical_summary(db, db_column, connecting_column, summarizable_column_info, filter_table_cte_column):
+def null_aware_categorical_summary(db, db_column, connecting_column, summarizable_column_info, filter_table_cte_column, endpoint_id_column_info=None):
     non_null_cte = db.query(db_column, connecting_column) \
                     .filter(db_column.is_not(None)) \
-                    .group_by(connecting_column, db_column) \
                     .cte(f'{db_column.name}_non_nulls')
     
     null_column_info = summarizable_column_info.null_column_info
@@ -334,7 +333,8 @@ def null_aware_categorical_summary(db, db_column, connecting_column, summarizabl
     
     union_subquery = union_all(db.query(non_null_cte.c), db.query(null_cte.c)).set_label_style(SelectLabelStyle.LABEL_STYLE_NONE).subquery(f'{db_column.name}_union')
     union_column = get_cte_column(union_subquery, db_column.name)
-    count_subquery = db.query(union_column,func.count().label('count_result')) \
+    union_connecting_column = get_cte_column(union_subquery, null_connecting_column.name)
+    count_subquery = db.query(union_column, func.count().label('count_result'), func.count(distinct(union_connecting_column)).label('distinct_count')) \
                         .group_by(union_column) \
                         .subquery(f'{db_column.name}_count_subquery') 
 

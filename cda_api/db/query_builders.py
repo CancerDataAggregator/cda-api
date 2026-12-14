@@ -110,7 +110,7 @@ def data_query(db, endpoint_table_name, request_body, limit, offset, log, includ
     return ret
 
 
-def summary_query(db, endpoint_table_name, request_body, log, include_connected_columns = True):
+def summary_query(db, endpoint_table_name, request_body, log, include_connected_columns = False):
     """Generates json formatted summary data based on input query
 
     Args:
